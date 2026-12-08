@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -316,6 +317,47 @@ namespace QuickLauncher
             return cand;
         }
 
+        /// <summary>item.json が入った ZIP を items に取り込む（マニュアルの配布用）。</summary>
+        object ImportItemZip(string zipPath, bool dryRun, bool overwrite)
+        {
+            using (var z = ZipFile.OpenRead(zipPath))
+            {
+                var ij = z.Entries.FirstOrDefault(en => en.Name.Equals("item.json", StringComparison.OrdinalIgnoreCase)
+                                                        && en.FullName.Count(c => c == '/') <= 1);
+                if (ij == null) return dryRun ? (object)new { isItem = false } : null;
+                var prefix = ij.FullName.Substring(0, ij.FullName.Length - ij.Name.Length);
+                var name = prefix.Length > 0 ? prefix.TrimEnd('/') : Path.GetFileNameWithoutExtension(zipPath);
+                name = Regex.Replace(name, @"[\\/:*?""<>|]+", "_").Trim('_', '.');
+                if (name.Length == 0) name = "item";
+                var existing = Path.Combine(Paths.ItemsDir, name);
+                if (dryRun) return new { isItem = true, name, exists = Directory.Exists(existing) };
+
+                Wrote();
+                string id;
+                if (overwrite && Directory.Exists(existing))
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(existing,
+                        Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                        Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                    Directory.CreateDirectory(existing);
+                    id = name;
+                }
+                else id = NewItem(name);
+                var dir = Path.GetFullPath(ItemDir(id));
+                foreach (var en in z.Entries)
+                {
+                    if (!en.FullName.StartsWith(prefix) || en.Name.Length == 0) continue;
+                    var rel = en.FullName.Substring(prefix.Length).Replace('/', '\\');
+                    var dest = Path.GetFullPath(Path.Combine(dir, rel));
+                    if (!dest.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    en.ExtractToFile(dest, true);
+                }
+                Wrote();
+                return id;
+            }
+        }
+
         // ---------- WebView ----------
         async void InitWeb()
         {
@@ -449,6 +491,12 @@ namespace QuickLauncher
                         await Task.Run(() => File.Copy(src, Path.Combine(dir, name)));
                         Wrote();
                         return "files/" + name;
+                    }
+                case "importItemZip":
+                    {
+                        var zipPath = a.Str("path");
+                        bool dry = a.Bool("dryRun"), overwrite = a.Bool("overwrite");
+                        return await Task.Run(() => ImportItemZip(zipPath, dry, overwrite));
                     }
                 case "droppedPaths":
                     {

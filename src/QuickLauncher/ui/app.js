@@ -40,6 +40,7 @@ function parseItem(raw) {
   catch (e) { data = { title: raw.id + '（item.json の書き方に誤りがあります）', category: '⚠ エラー', actions: [] }; }
   data.actions = Array.isArray(data.actions) ? data.actions : [];
   data.videos = Array.isArray(data.videos) ? data.videos : [];
+  data.docs = Array.isArray(data.docs) ? data.docs : [];
   data.keywords = Array.isArray(data.keywords) ? data.keywords : (data.keywords ? String(data.keywords).split(/[,、\s]+/) : []);
   const memo = raw.memoType === 'md' ? Html.md(raw.memo) : raw.memo || '';
   return { id: raw.id, data, memo: Html.clean(memo) };
@@ -68,7 +69,7 @@ function applyLook() {
 const norm = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 function hay(it) {
   const d = it.data;
-  return norm([d.title, d.category, ...(d.keywords || []), ...d.actions.map(a => (a.label || '') + ' ' + base(a.target)), it.memo.replace(/<[^>]+>/g, ' ')].join(' '));
+  return norm([d.title, d.category, ...(d.keywords || []), ...d.actions.map(a => (a.label || '') + ' ' + base(a.target)), ...d.docs.map(x => x.title || ''), it.memo.replace(/<[^>]+>/g, ' ')].join(' '));
 }
 function visibleItems() {
   const terms = norm(S.q).split(/\s+/).filter(Boolean);
@@ -195,18 +196,22 @@ function renderDetail() {
   const d = it.data;
   const acts = d.actions.map((a, i) => {
     const ic = iconCache.get(a.target);
+    if (!a.target) return `<button class="act sub unset" disabled title="編集モードで登録してください">⚪ <span>${esc(a.label || '（未設定）')}</span><span class="k">未設定</span></button>`;
     return `<button class="act ${i ? 'sub' : ''}" data-act="${i}" title="${esc(a.target)}">
       ${ic ? `<img src="${ic}">` : `<span>${kindEmoji(a.target)}</span>`}
       <span>${esc(a.label || base(a.target) || a.target)}</span>${i === 0 ? '<span class="k">Enter</span>' : ''}${a.admin ? '<span class="k">管理者</span>' : ''}</button>`;
   }).join('');
   const vids = d.videos.map((v, i) => videoCard(v, i, it.id)).join('');
+  const docs = d.docs.map((x, i) => `<div class="doc"><button class="ibtn docbtn" data-doc="${i}">${docEmoji(x)} ${esc(x.title || base(x.file || x.path))}${x.page ? ` <small>（${x.page}ページ目）</small>` : ''}</button>
+      <button class="ibtn" data-docext="${i}" title="パソコンのアプリで開く">↗ 別のアプリで開く</button></div>`).join('');
   el.innerHTML = `<div class="dv">
     <h1><span>${d.icon ? esc(d.icon) : ''}</span>${esc(d.title || '(無題)')}</h1>
     <div class="cat">${esc(d.category || '')}</div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}
     ${it.memo ? `<div class="memo">${toDisplay(it.memo, it.id)}</div>` : ''}
+    ${docs ? `<div class="secttl">📎 マニュアル・資料</div><div class="docs">${docs}</div>` : ''}
     ${vids ? `<div class="secttl">🎬 使い方の動画</div><div class="videos">${vids}</div>` : ''}
-    ${!acts && !it.memo && !vids ? `<p class="muted">まだ何も登録されていません。右上の ✏️ 編集 から追加できます。</p>` : ''}
+    ${!acts && !it.memo && !vids && !docs ? `<p class="muted">まだ何も登録されていません。右上の ✏️ 編集 から追加できます。</p>` : ''}
   </div>`;
   d.actions.forEach(a => {
     if (!iconCache.has(a.target) && !isUrl(a.target)) {
@@ -252,6 +257,10 @@ $('#detail').addEventListener('click', async e => {
   if (fr && !fr.querySelector('iframe')) { fr.innerHTML = ytEmbed(fr.dataset.yt, +fr.dataset.start, true); return; }
   const big = t.closest('[data-big]');
   if (big) return theater(it, it.data.videos[+big.dataset.big]);
+  const dc = t.closest('[data-doc]');
+  if (dc) return openDoc(it, it.data.docs[+dc.dataset.doc], false);
+  const dx = t.closest('[data-docext]');
+  if (dx) return openDoc(it, it.data.docs[+dx.dataset.docext], true);
   const ex = t.closest('[data-ext]');
   if (ex) return call('openExternal', { url: ex.dataset.ext });
   const op = t.closest('[data-openpath]');
@@ -261,17 +270,35 @@ $('#detail').addEventListener('click', async e => {
     e.preventDefault();
     const href = a.getAttribute('href');
     if (/^run:/i.test(href)) return runAction({ target: decodeURI(href.slice(4)) });
+    if (href.startsWith(assetBase(it.id)) && /\.pdf(#|$)/i.test(href)) return viewPdf(href);
     if (href.startsWith(assetBase(it.id))) return call('open', { path: S.dataDir + '\\items\\' + it.id + '\\' + decodeURIComponent(href.slice(assetBase(it.id).length)).replace(/\//g, '\\') });
     return call('openExternal', { url: href });
   }
 });
 
+// ---- 資料（PDF など）----
+const DOC_EXT = /\.(pdf|docx?|xlsx?|pptx?|txt|rtf|odt|ods|csv|hwp|jtd)$/i;
+function docEmoji(x) { const e = ext(x.file || x.path); return e === 'pdf' ? '📕' : /^docx?$|^odt$|^jtd$/.test(e) ? '📘' : /^xlsx?$|^csv$|^ods$/.test(e) ? '📗' : /^pptx?$/.test(e) ? '📙' : '📄'; }
+const itemFilePath = (it, rel) => S.dataDir + '\\items\\' + it.id + '\\' + rel.replace(/\//g, '\\');
+function openDoc(it, x, external) {
+  if (!x) return;
+  if (x.file && !external && /\.pdf$/i.test(x.file)) return viewPdf(assetBase(it.id) + encodeURI(x.file) + (x.page ? '#page=' + x.page : ''));
+  const p = x.file ? itemFilePath(it, x.file) : x.path;
+  call('open', { path: p }).catch(err => toast(err.message, true));
+}
+function viewPdf(url) {
+  $('#theaterBody').innerHTML = `<iframe src="${esc(url)}"></iframe>`;
+  $('#theaterBody').classList.add('pdf');
+  $('#theater').hidden = false;
+}
+
 function theater(it, v) {
+  $('#theaterBody').classList.remove('pdf');
   const yt = ytId(v.url);
   $('#theaterBody').innerHTML = yt ? ytEmbed(yt, ytStart(v.url), true) : `<video controls autoplay src="${assetBase(it.id)}${esc(v.file)}"></video>`;
   $('#theater').hidden = false;
 }
-function closeTheater() { $('#theater').hidden = true; $('#theaterBody').innerHTML = ''; }
+function closeTheater() { $('#theater').hidden = true; $('#theaterBody').innerHTML = ''; $('#theaterBody').classList.remove('pdf'); }
 $('#theaterClose').onclick = closeTheater;
 $('#theater').addEventListener('click', e => { if (e.target.id === 'theater') closeTheater(); });
 
@@ -370,6 +397,12 @@ function renderEditor() {
       <div class="drophint">💡 ソフトやフォルダをこの画面にドラッグ＆ドロップしても追加できます。いちばん上が Enter で起動するメインです。</div>
     </div>
     <div class="box"><h3>📝 やり方のメモ</h3><div id="rteHost"></div></div>
+    <div class="box"><h3>📎 マニュアル・資料 <span class="sp"></span>
+      <button class="ibtn" data-addd="file">＋ 添付する（この項目のフォルダにコピー）</button>
+      <button class="ibtn" data-addd="path">＋ 場所だけ登録</button></h3>
+      <div id="docRows"></div>
+      <div class="drophint">💡 PDF や Word・Excel をドラッグ＆ドロップすると添付されます。PDF は「何ページ目」を入れておくと、そのページから開きます。</div>
+    </div>
     <div class="box"><h3>🎬 使い方の動画 <span class="sp"></span>
       <button class="ibtn" data-addv="url">＋ YouTube などの URL</button>
       <button class="ibtn" data-addv="file">＋ 動画ファイル（コピーして保存）</button>
@@ -384,7 +417,7 @@ function renderEditor() {
     <button class="plain" data-claude title="この項目を Claude に作ってもらうための依頼文をコピー">🤖 Claude に頼む</button>
     <button class="danger" data-del>🗑 削除</button>
   </div>`;
-  renderActRows(); renderVidRows();
+  renderActRows(); renderVidRows(); renderDocRows();
   S.rte = RTE.create($('#rteHost'), toDisplay(it.memo, it.id), {
     onChange: markDirty,
     onImage: async f => {
@@ -435,6 +468,22 @@ function renderActRows() {
     }
   });
 }
+function renderDocRows() {
+  const d = S.draft.data;
+  $('#docRows').innerHTML = d.docs.map((x, i) => `<div class="drow" data-i="${i}">
+      <input type="text" data-k="title" value="${esc(x.title || '')}" placeholder="資料の名前（例：操作手順書）">
+      <input type="text" data-k="${x.file ? 'file' : 'path'}" value="${esc(x.file || x.path || '')}" ${x.file ? 'readonly title="この項目のフォルダに保存済み"' : ''}>
+      <label class="pg">ページ <input type="number" min="1" data-k="page" value="${x.page || ''}"></label>
+      <button class="ibtn" data-dtest="${i}" title="開いてみる">👁</button>
+      <button class="ibtn" data-ddel="${i}">✕</button></div>`).join('') || '<p class="muted">まだありません。</p>';
+}
+async function attachDoc(p, copy) {
+  const d = S.draft.data;
+  const title = base(p).replace(/\.[^.]+$/, '');
+  if (copy) { toast('コピーしています…'); const rel = await call('importFile', { id: S.draft.id, path: p }); d.docs.push({ title, file: rel }); }
+  else d.docs.push({ title, path: p });
+  markDirty(); renderDocRows();
+}
 function renderVidRows() {
   const d = S.draft.data;
   $('#vidRows').innerHTML = d.videos.map((v, i) => `<div class="vrow" data-i="${i}">
@@ -460,6 +509,9 @@ $('#detail').addEventListener('input', e => {
     if (!a[t.dataset.k] && t.type !== 'checkbox') delete a[t.dataset.k];
   } else if (t.closest('.vrow')) {
     d.videos[+t.closest('.vrow').dataset.i][t.dataset.k] = t.value;
+  } else if (t.closest('.drow')) {
+    const x = d.docs[+t.closest('.drow').dataset.i];
+    if (t.dataset.k === 'page') { if (t.value) x.page = +t.value; else delete x.page; } else x[t.dataset.k] = t.value;
   } else return;
   markDirty();
 });
@@ -500,6 +552,13 @@ $('#detail').addEventListener('click', async e => {
         d.videos.push({ title: base(p).replace(/\.[^.]+$/, ''), file: rel });
       } else d.videos.push({ title: base(p).replace(/\.[^.]+$/, ''), path: p });
       markDirty(); renderVidRows();
+    } else if (t.dataset.addd) {
+      const p = await call('pickFile', { title: 'マニュアル・資料を選ぶ', filter: '資料|*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.txt;*.csv|すべてのファイル|*.*' });
+      if (p) await attachDoc(p, t.dataset.addd === 'file');
+    } else if (t.dataset.ddel) {
+      d.docs.splice(+t.dataset.ddel, 1); markDirty(); renderDocRows();
+    } else if (t.dataset.dtest) {
+      openDoc(selItem() || { id }, d.docs[+t.dataset.dtest], false);
     } else if (t.dataset.vdel) {
       d.videos.splice(+t.dataset.vdel, 1); markDirty(); renderVidRows();
     } else if (t.hasAttribute('data-save')) saveDraft();
@@ -547,7 +606,9 @@ async function saveDraft() {
   const clean = JSON.parse(JSON.stringify(data));
   for (const k of ['icon', 'category']) if (!clean[k]) delete clean[k];
   if (!clean.pinned) delete clean.pinned;
-  clean.actions = clean.actions.filter(a => a.target);
+  clean.actions = clean.actions.filter(a => a.target || a.label);
+  clean.docs = clean.docs.filter(x => x.file || x.path);
+  if (!clean.docs.length) delete clean.docs;
   clean.videos = clean.videos.filter(v => v.url || v.file || v.path);
   const memo = S.rte ? toStored(S.rte.getHTML(), id) : (selItem()?.memo || '');
   try {
@@ -577,7 +638,32 @@ window.addEventListener('drop', async e => {
   if (files.length && host) { try { paths = await call('droppedPaths', {}, files); } catch { } }
   if (!paths.length) { const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'); if (u && isUrl(u.trim())) paths = [u.trim().split('\n')[0]]; }
   if (!paths.length) return;
-  if (S.edit && S.draft) { paths.forEach(addAction); toast(paths.length + ' 件追加しました'); }
+  // 項目の ZIP（item.json 入り）なら取り込む
+  const rest = [];
+  for (const p of paths) {
+    if (/\.zip$/i.test(p) && host) {
+      try {
+        const info = await call('importItemZip', { path: p, dryRun: true });
+        if (info && info.isItem) {
+          let overwrite = false;
+          if (info.exists) {
+            overwrite = confirm(`「${info.name}」はもう登録されています。新しい内容で置きかえますか？\n（古いほうはごみ箱に移ります）\n［キャンセル］別の項目として追加`);
+          }
+          const id = await call('importItemZip', { path: p, overwrite });
+          S.draft = null; S.dirty = false; S.sel = id;
+          await loadAll(false); toast('取り込みました：' + info.name);
+          continue;
+        }
+      } catch (err) { toast(err.message, true); continue; }
+    }
+    rest.push(p);
+  }
+  paths = rest;
+  if (!paths.length) return;
+  if (S.edit && S.draft) {
+    for (const p of paths) { if (DOC_EXT.test(p)) await attachDoc(p, true); else addAction(p); }
+    toast(paths.length + ' 件追加しました');
+  }
   else { await newItem(base(paths[0]).replace(/\.[^.]+$/, '') + ' を使うには', paths[0]); paths.slice(1).forEach(addAction); }
 });
 

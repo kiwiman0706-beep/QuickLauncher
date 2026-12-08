@@ -3,3 +3,7 @@ obj/
 build/
 *.user
 .vs/
+
+# マニュアル PDF は公開リポジトリに載せない（ZIP で配る）
+manuals/**/files/*.pdf
+manuals/*.zip

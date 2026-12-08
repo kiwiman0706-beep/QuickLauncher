@@ -182,3 +182,14 @@ code { font-family: Consolas, monospace; font-size: .85rem; word-break: break-al
 .vrow input { min-width: 0; }
 body.haswipe .dv { padding-bottom: 50vh; }
 .savebar { flex-wrap: wrap; }
+.docs { display: flex; flex-direction: column; gap: .4rem; }
+.doc { display: flex; gap: .4rem; align-items: center; }
+.docbtn { font-size: 1.05rem; padding: .45em .9em; text-align: left; }
+.docbtn small { color: var(--muted); }
+.drow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto auto auto; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.drow input { min-width: 0; }
+.drow .pg { display: flex; gap: .3rem; align-items: center; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.drow .pg input { width: 4.5rem; }
+.act.unset { background: var(--panel2); color: var(--muted); box-shadow: none; border: 1px dashed var(--line); cursor: default; }
+#theaterBody.pdf { aspect-ratio: auto; height: 86vh; background: #fff; }
+.theater-box:has(.pdf) { width: min(96vw, 1100px); }

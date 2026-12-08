@@ -7,7 +7,7 @@
     <RootNamespace>QuickLauncher</RootNamespace>
     <AssemblyName>QuickLauncher</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Product>QuickLauncher</Product>
     <Company>kiwiman0706-beep</Company>

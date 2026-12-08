@@ -1,0 +1,17 @@
+{
+  "title": "レセプトの差し戻し（再審査・取下げ）をするには",
+  "category": "レセプト",
+  "icon": "↩️",
+  "keywords": ["差し戻し", "差戻し", "再審査", "取下げ", "取り下げ", "減点", "査定", "増減点", "返戻", "再審査等請求", "IRA"],
+  "actions": [
+    { "label": "再審査等請求ファイル作成ツールを起動", "target": "" },
+    { "label": "作ったファイルの保存先", "target": "", "preview": true },
+    { "label": "オンライン請求システム（送信）", "target": "" }
+  ],
+  "docs": [
+    { "title": "操作手順書（作り方）", "file": "files/man_medical_saitool.pdf", "page": 52 },
+    { "title": "入力する項目の説明", "file": "files/man_medical_saitool.pdf", "page": 57 },
+    { "title": "コード一覧（取下げ理由など）", "file": "files/man_medical_saitool.pdf", "page": 63 }
+  ],
+  "videos": []
+}

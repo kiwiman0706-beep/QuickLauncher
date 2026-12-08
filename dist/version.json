@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "url": "https://raw.githubusercontent.com/kiwiman0706-beep/QuickLauncher/main/dist/QuickLauncher.zip",
-  "sha256": "1d404f6515edb9dd0bfc8791f1c8bcf3c8c6691f2c89a678bfc64cba08eacd77",
-  "notes": "最初の版"
+  "sha256": "3745fe10997e4e9499b68bcca377630f2426e61453a878f637552c6b1d6bc040",
+  "notes": "マニュアル（PDF など）の添付、項目 ZIP の取り込み、未設定ボタン"
 }
