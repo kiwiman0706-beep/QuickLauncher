@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickLauncher</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="theme-light">
+<header id="top">
+  <div class="searchwrap">
+    <span class="mag">🔍</span>
+    <input id="q" type="search" placeholder="何をしたいですか？（例：PDF、写真、印刷）" autocomplete="off" spellcheck="false">
+  </div>
+  <button id="modeBtn" class="tbtn" title="登録・編集をする">✏️ 編集</button>
+  <button id="setBtn" class="tbtn" title="設定">⚙️</button>
+</header>
+<nav id="cats"></nav>
+<main>
+  <section id="list" tabindex="-1"></section>
+  <section id="detail"></section>
+</main>
+
+<aside id="wipe" hidden>
+  <div class="wipe-head">
+    <div id="wipeTabs"></div>
+    <button id="wipeUp" class="ibtn" title="ひとつ上へ">⬆</button>
+    <button id="wipeOpen" class="ibtn" title="エクスプローラーで開く">📂</button>
+    <button id="wipeMin" class="ibtn" title="小さくする">▁</button>
+  </div>
+  <div id="wipePath"></div>
+  <div id="wipeList"></div>
+</aside>
+
+<div id="theater" hidden><div class="theater-box"><button id="theaterClose" class="ibtn">✕ 閉じる</button><div id="theaterBody"></div></div></div>
+
+<dialog id="settings">
+  <form method="dialog" class="setform">
+    <h2>設定</h2>
+    <label class="row"><span>呼び出しキー</span>
+      <button type="button" id="hkBtn" class="hk"></button>
+    </label>
+    <p id="hkErr" class="err"></p>
+    <label class="row"><span>見た目</span>
+      <select id="themeSel">
+        <option value="light">ライト</option>
+        <option value="dark">ダーク</option>
+        <option value="hud">HUD</option>
+      </select>
+    </label>
+    <label class="row"><span>文字の大きさ</span>
+      <input id="fontRange" type="range" min="80" max="170" step="10"><b id="fontVal"></b>
+    </label>
+    <label class="row"><span>起動したら隠れる</span><input id="hideChk" type="checkbox"></label>
+    <label class="row"><span>Windows と一緒に起動</span><input id="autoChk" type="checkbox"></label>
+    <div class="row"><span>データの場所</span><code id="dataDir"></code></div>
+    <div class="row btns">
+      <button type="button" id="openData">📂 開く</button>
+      <button type="button" id="moveData">場所を変える…</button>
+    </div>
+    <div class="row"><span>Claude に頼む</span>
+      <button type="button" id="copyPrompt">📋 依頼文のひな形をコピー</button>
+    </div>
+    <div class="row"><span>バージョン</span><b id="ver"></b>
+      <button type="button" id="updBtn">更新を確認</button>
+    </div>
+    <p id="updStatus" class="muted"></p>
+    <div class="row btns end">
+      <button type="button" id="quitBtn" class="danger">アプリを終了</button>
+      <button value="close" class="primary">閉じる</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+<script src="editor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
